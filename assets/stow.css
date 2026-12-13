@@ -1,0 +1,242 @@
+@define-color base #14151d;
+@define-color panel #191a23;
+@define-color inset #101117;
+@define-color hover #252632;
+@define-color line #2b2d3a;
+@define-color ink #eeeff6;
+@define-color muted #a1a5b8;
+@define-color purple #bba9ff;
+@define-color selected #32284d;
+
+window.stow, .stow decoration, dialog.stow {
+  background-color: @base;
+  color: @ink;
+}
+
+.stow, popup {
+  font-family: "Inter", "Noto Sans", sans-serif;
+  font-size: 13px;
+}
+
+.stow headerbar {
+  min-height: 51px;
+  padding: 3px 13px;
+  border: 0;
+  border-bottom: 1px solid @line;
+  background: @panel;
+  color: @ink;
+  box-shadow: none;
+}
+
+.stow .brand-mark {
+  background: #372e50;
+  color: @purple;
+  border-radius: 8px;
+  padding: 6px;
+}
+.stow .brand-name { color: @ink; font-size: 15px; font-weight: 700; }
+.stow .workspace { background: @base; }
+.stow .sidebar {
+  background: @panel;
+  padding: 19px 12px 12px;
+  border-right: 1px solid @line;
+}
+.stow .sidebar separator { background: @line; }
+.stow .section-label {
+  color: @muted;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding-left: 6px;
+}
+
+.stow button {
+  color: @ink;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  text-shadow: none;
+  min-height: 25px;
+  padding: 3px 8px;
+}
+.stow button:hover { background: @hover; }
+.stow button:active, .stow button:checked { background: @selected; }
+.stow button:disabled { color: #707487; }
+.stow button:focus { outline-color: @purple; }
+.stow .icon-button { padding: 4px; min-width: 25px; }
+.stow .mini { padding: 1px; min-width: 20px; min-height: 20px; }
+.stow .outlined, .stow .sort button {
+  background: @panel;
+  border-color: @line;
+}
+.stow .outlined:hover, .stow .sort button:hover { background: @hover; }
+.stow .sort button { min-width: 86px; }
+.stow .place { padding: 4px 8px; }
+.stow .active-place {
+  background: #2e2645;
+  border-color: #41355d;
+  color: #e0d6ff;
+}
+.stow .sidebar-add { color: @purple; }
+.stow .cloud-empty { color: @muted; font-size: 11px; padding-left: 7px; }
+.stow .button-label { font-size: 12px; }
+.stow .toolbar {
+  padding: 10px 17px;
+  border-bottom: 1px solid @line;
+}
+.stow .path-bar {
+  background: @inset;
+  color: @muted;
+  border: 1px solid @line;
+  border-radius: 7px;
+}
+.stow .crumb, .stow .crumb-current { min-height: 23px; padding: 2px 4px; }
+.stow .crumb { color: @muted; }
+.stow .crumb-current { color: @ink; font-weight: 700; }
+.stow .breadcrumb-label { font-size: 12px; }
+
+.stow entry {
+  background: @inset;
+  border: 1px solid @line;
+  color: @ink;
+  border-radius: 7px;
+  padding: 1px 8px;
+  min-height: 28px;
+  box-shadow: none;
+}
+.stow entry:focus { border-color: @purple; }
+.stow entry selection { background: @selected; color: @ink; }
+
+.stow .folder-heading { padding: 17px 18px 16px; }
+.stow .folder-title { font-size: 29px; font-weight: 700; color: @ink; }
+.stow .muted { color: @muted; font-size: 12px; }
+.stow .empty-label { color: @muted; font-size: 14px; }
+.stow .empty-icon { color: @purple; }
+
+.stow treeview.view {
+  background: @base;
+  color: @ink;
+  -GtkTreeView-vertical-separator: 1;
+}
+.stow treeview.view:selected {
+  color: @ink;
+  background: @selected;
+  outline-color: @purple;
+}
+.stow treeview.view:hover { background: #1f202b; }
+.stow treeview.view:selected:hover { background: #40335f; }
+.stow treeview header button {
+  color: @muted;
+  background: #1b1c26;
+  border: 0;
+  border-top: 1px solid @line;
+  border-bottom: 1px solid @line;
+  border-radius: 0;
+  min-height: 25px;
+  padding-left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stow paned > separator { background: @line; min-width: 1px; }
+.stow .inspector { background: @panel; padding: 16px; }
+.stow .preview-content {
+  background: @inset;
+  border: 1px solid @line;
+  border-radius: 11px;
+}
+.stow .preview-icon { color: @purple; }
+.stow .preview-prompt { font-weight: 700; color: @ink; }
+.stow .preview-name { font-size: 15px; font-weight: 700; }
+.stow .text-preview, .stow .text-preview text {
+  background: @inset;
+  color: #e0dafa;
+  font-size: 11px;
+}
+
+.stow .shelf {
+  background: #1b1a26;
+  border-top: 1px solid #373047;
+  padding: 8px 16px 10px;
+}
+.stow .shelf:drop(active) { background: #2f2742; border-color: @purple; }
+.stow .shelf-icon { color: @purple; }
+.stow .shelf-title { color: @ink; font-weight: 700; font-size: 14px; }
+.stow .shelf-count {
+  color: #d8c9ff;
+  background: #332a49;
+  border-radius: 11px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.stow .shelf-content {
+  background: #171620;
+  border: 1px dashed #4a3f63;
+  border-radius: 8px;
+  padding: 4px 7px;
+  min-height: 34px;
+}
+.stow .shelf-prompt { padding: 4px 6px; color: @purple; }
+.stow .chip {
+  background: #2c263d;
+  border: 1px solid #443858;
+  border-radius: 6px;
+  color: #e1d8ff;
+  padding: 1px 5px 1px 2px;
+}
+.stow .chip-handle { color: #e1d8ff; }
+
+.stow .status-bar {
+  background: @inset;
+  color: #a79ac5;
+  padding: 6px 15px;
+  border-top: 1px solid @line;
+}
+.stow .status-text, .stow .shortcut { color: @muted; font-size: 11px; }
+.stow .error { color: #ffac9e; }
+
+menu {
+  background: @panel;
+  color: @ink;
+  border: 1px solid @line;
+  padding: 4px;
+}
+menuitem { padding: 5px 8px; color: @ink; }
+menuitem:hover { background: @selected; color: @ink; }
+
+.stow scrollbar { background: @base; }
+.stow scrollbar slider {
+  background: #424454;
+  border: 3px solid @base;
+  border-radius: 8px;
+  min-width: 6px;
+  min-height: 6px;
+}
+
+.stow .primary {
+  color: #171221;
+  background: #bcafff;
+  border-color: #d3c9ff;
+  font-weight: 700;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.stow .primary:hover { color: #171221; background: #d4caff; }
+.stow .primary:disabled { color: #8d84a6; background: #332d43; border-color: #443c57; }
+
+.stow .picker-top { padding: 18px 18px 13px; border-bottom: 1px solid @line; }
+.stow .picker-title { color: @ink; font-size: 23px; font-weight: 700; }
+.stow .picker-sidebar { padding: 9px; background: @panel; border-right: 1px solid @line; }
+.stow .picker-rows { background: @base; color: @ink; }
+.stow .picker-row { padding: 8px 11px; color: @purple; }
+.stow .picker-folder { color: @ink; }
+.stow .picker-rows row:hover { background: @hover; }
+.stow .picker-rows row:selected { background: @selected; color: @ink; }
+.stow .picker-status { padding: 7px 11px; color: @muted; }
+.stow .picker-destination {
+  background: @panel;
+  color: @purple;
+  padding: 9px 15px;
+  border-top: 1px solid @line;
+}

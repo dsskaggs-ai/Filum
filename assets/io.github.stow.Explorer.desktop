@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Stow Explorer
+Comment=Browse, preview, and organize your files
+Exec=stow-explorer %f
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+StartupNotify=true
