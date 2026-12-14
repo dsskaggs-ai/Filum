@@ -11,7 +11,7 @@ fn main() -> glib::ExitCode {
     let location = match arguments.as_slice() {
         [] => None,
         [path] if path == "--help" || path == "-h" => {
-            println!("Usage: stow-explorer [DIRECTORY]");
+            println!("Usage: filum [DIRECTORY]");
             return glib::ExitCode::SUCCESS;
         }
         [path] => match PathBuf::from(path).canonicalize() {
@@ -22,13 +22,13 @@ fn main() -> glib::ExitCode {
             }
         },
         _ => {
-            eprintln!("Usage: stow-explorer [DIRECTORY]");
+            eprintln!("Usage: filum [DIRECTORY]");
             return glib::ExitCode::FAILURE;
         }
     };
 
     let application = gtk::Application::new(
-        Some("io.github.stow.Explorer"),
+        Some("io.github.filum.Filum"),
         gio::ApplicationFlags::HANDLES_OPEN,
     );
     let instance = Rc::new(RefCell::new(None::<Rc<ui::App>>));
@@ -57,8 +57,8 @@ fn main() -> glib::ExitCode {
         instance.replace(Some(app));
     });
     if let Some(location) = location {
-        application.run_with_args(&["stow-explorer", location.as_str()])
+        application.run_with_args(&["filum", location.as_str()])
     } else {
-        application.run_with_args(&["stow-explorer"])
+        application.run_with_args(&["filum"])
     }
 }

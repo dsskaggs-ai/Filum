@@ -40,12 +40,23 @@ struct Preferences {
 impl Preferences {
     fn path() -> PathBuf {
         glib::user_config_dir()
-            .join("stow")
+            .join("filum")
             .join("preferences.json")
     }
 
     fn read() -> (Self, Option<String>) {
-        match fs::read(Self::path()) {
+        let contents = fs::read(Self::path()).or_else(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                fs::read(
+                    glib::user_config_dir()
+                        .join("stow")
+                        .join("preferences.json"),
+                )
+            } else {
+                Err(error)
+            }
+        });
+        match contents {
             Ok(contents) => match serde_json::from_slice(&contents) {
                 Ok(settings) => (settings, None),
                 Err(error) => (
@@ -238,7 +249,7 @@ impl App {
 
     pub fn new(application: &gtk::Application, initial: PathBuf) -> Rc<Self> {
         let css = gtk::CssProvider::new();
-        css.load_from_data(include_bytes!("../assets/stow.css"))
+        css.load_from_data(include_bytes!("../assets/filum.css"))
             .expect("valid application stylesheet");
         if let Some(screen) = gdk::Screen::default() {
             gtk::StyleContext::add_provider_for_screen(
@@ -249,11 +260,11 @@ impl App {
         }
 
         let window = gtk::ApplicationWindow::new(application);
-        window.set_title("Stow Explorer");
+        window.set_title("Filum");
         window.set_icon_name(Some("system-file-manager"));
         window.set_default_size(1250, 800);
         window.set_size_request(860, 500);
-        style(&window, "stow");
+        style(&window, "filum");
 
         let header = gtk::HeaderBar::new();
         header.set_show_close_button(true);
@@ -263,7 +274,7 @@ impl App {
         let mark = image("folder-symbolic", 19);
         style(&mark, "brand-mark");
         brand.pack_start(&mark, false, false, 0);
-        brand.pack_start(&label("Stow Explorer", "brand-name"), false, false, 0);
+        brand.pack_start(&label("Filum", "brand-name"), false, false, 0);
         header.pack_start(&brand);
         header.set_custom_title(Some(&hbox(0)));
         let search = gtk::SearchEntry::new();
@@ -616,7 +627,7 @@ impl App {
             if let Some(app) = weak.upgrade() {
                 if app.transfer_busy.get() {
                     app.message(
-                        "Wait for the file transfer to finish before closing Stow.",
+                        "Wait for the file transfer to finish before closing Filum.",
                         true,
                     );
                     return glib::Propagation::Stop;
@@ -976,7 +987,7 @@ impl App {
         };
         self.title.set_text(&title);
         self.window
-            .set_title(&format!("{} · Stow Explorer", self.title.text()));
+            .set_title(&format!("{} · Filum", self.title.text()));
         self.location_stack.set_visible_child_name("crumbs");
         clear(&self.crumbs);
         let mut ancestry: Vec<_> = current

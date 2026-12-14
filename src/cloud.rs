@@ -37,6 +37,7 @@ impl Remote {
                 .collect::<String>();
             format!("remote-{encoded}")
         };
+        // Keep existing mount paths valid for pinned folders and shelf entries.
         gtk::glib::user_data_dir()
             .join("stow")
             .join("mounts")

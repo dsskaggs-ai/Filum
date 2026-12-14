@@ -12,7 +12,7 @@ pub fn notice(parent: &impl IsA<gtk::Window>, title: &str, details: &str, error:
         gtk::ButtonsType::Close,
         title,
     );
-    style(&dialog, "stow");
+    style(&dialog, "filum");
     if !details.is_empty() {
         dialog.set_secondary_text(Some(details));
     }
@@ -30,7 +30,7 @@ pub fn new_folder(parent: &impl IsA<gtk::Window>, base: PathBuf, done: impl Fn(P
             ("Create", gtk::ResponseType::Accept),
         ],
     );
-    style(&dialog, "stow");
+    style(&dialog, "filum");
     dialog.set_default_response(gtk::ResponseType::Accept);
     let area = dialog.content_area();
     area.set_border_width(16);
@@ -134,7 +134,7 @@ impl App {
                 ("Connect", gtk::ResponseType::Accept),
             ],
         );
-        style(&dialog, "stow");
+        style(&dialog, "filum");
         dialog.set_default_size(400, -1);
         dialog.set_default_response(gtk::ResponseType::Accept);
         let area = dialog.content_area();
@@ -149,7 +149,7 @@ impl App {
         name.set_text("google-drive");
         name.set_activates_default(true);
         let description = label(
-            "Stow opens rclone in a terminal to guide you through signing in.",
+            "Filum opens rclone in a terminal to guide you through signing in.",
             "muted",
         );
         description.set_line_wrap(true);
@@ -252,7 +252,7 @@ impl Picker {
                 ),
             ],
         );
-        style(&dialog, "stow");
+        style(&dialog, "filum");
         style(&dialog, "picker");
         dialog.set_default_size(695, 480);
         if let Some(button) = dialog.widget_for_response(gtk::ResponseType::Accept) {

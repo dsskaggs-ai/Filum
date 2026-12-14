@@ -265,8 +265,8 @@ impl App {
             return;
         }
         let window = gtk::Window::new(gtk::WindowType::Toplevel);
-        window.set_title("Stow Drop Shelf");
-        window.set_role("stow-drop-shelf");
+        window.set_title("Filum Drop Shelf");
+        window.set_role("filum-drop-shelf");
         if let Some(application) = self.window.application() {
             window.set_application(Some(&application));
         }
@@ -274,7 +274,7 @@ impl App {
         window.set_keep_above(true);
         window.set_default_size(480, 125);
         window.set_resizable(true);
-        style(&window, "stow");
+        style(&window, "filum");
         let shelf = Shelf::new(false);
         shelf.connect(self);
         window.add(&shelf.root);

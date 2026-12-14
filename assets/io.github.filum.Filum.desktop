@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Stow Explorer
+Name=Filum
 Comment=Browse, preview, and organize your files
-Exec=stow-explorer %f
+Exec=filum %f
 Icon=system-file-manager
 Terminal=false
 Categories=System;FileTools;FileManager;

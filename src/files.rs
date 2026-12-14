@@ -404,7 +404,7 @@ pub fn transfer(source: &Path, folder: &Path, moving: bool) -> io::Result<PathBu
         snapshot(source, &mut copied_sources)?;
     }
     let stage = tempfile::Builder::new()
-        .prefix(".stow-transfer-")
+        .prefix(".filum-transfer-")
         .tempdir_in(&folder)?;
     let staged = stage.path().join(leaf);
     copy_new(source, &staged)?;
