@@ -53,6 +53,7 @@ impl Kind {
 
 #[derive(Clone)]
 pub struct Entry {
+    pub mime: Option<String>,
     pub path: PathBuf,
     pub name: String,
     pub kind: Kind,
@@ -101,6 +102,7 @@ impl Entry {
         };
         let name = name(&path);
         Ok(Self {
+            mime: None,
             hidden: name.starts_with('.'),
             name,
             path,

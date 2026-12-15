@@ -2,6 +2,11 @@
 set -eu
 
 cd "$(dirname "$0")"
+case "$#:${1:-}" in
+    0:) omarchy_integration=false ;;
+    1:--omarchy-integration) omarchy_integration=true ;;
+    *) printf '%s\n' 'Usage: ./install.sh [--omarchy-integration]' >&2; exit 1 ;;
+esac
 prefix=${PREFIX:-"$HOME/.local"}
 applications="${XDG_DATA_HOME:-"$HOME/.local/share"}/applications"
 case "$prefix" in
@@ -36,6 +41,9 @@ if command -v pacman >/dev/null 2>&1; then
             set -- "$@" pkgconf
         fi
     fi
+    if "$omarchy_integration" && ! command -v python3 >/dev/null 2>&1; then
+        set -- "$@" python
+    fi
     if [ "$#" -gt 0 ]; then
         sudo pacman -S --needed "$@"
     fi
@@ -53,7 +61,7 @@ if "$source_build"; then
         printf '%s\n' 'Install Cargo, pkg-config, and the GTK 3 development libraries to build Filum.' >&2
         exit 1
     fi
-    cargo install --locked --path . --root "$prefix"
+    cargo install --locked --force --path . --root "$prefix"
 else
     install -d "$prefix/bin"
     install -m 755 ./filum "$prefix/bin/filum"
@@ -80,3 +88,6 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$applications"
 fi
 printf 'Installed Filum at %s/bin/filum\n' "$prefix"
+if "$omarchy_integration"; then
+    python3 omarchy/setup.py enable --binary "$prefix/bin/filum"
+fi

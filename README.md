@@ -38,6 +38,35 @@ sudo pacman -S --needed rclone fuse3
 
 Filum also lists remotes you previously configured in rclone. If your terminal is not detected automatically, run `rclone config` directly and use **Refresh cloud drives**. Your credentials stay in rclone’s configuration. Drives use rclone’s VFS write cache, so a file operation can finish in Filum while rclone is still uploading it. Wait for uploads to complete before disconnecting a drive.
 
+## Omarchy Open, Save, and Show in Folder
+
+The desktop integrations are opt-in. From the extracted Filum archive, install or upgrade Filum and enable both services:
+
+```sh
+./install.sh --omarchy-integration
+```
+
+If Filum is already installed, you can enable integration without reinstalling by running `python3 omarchy/setup.py enable` from the archive. The setup installs user-level D-Bus activation files and makes Filum the preferred FileChooser backend, with GTK as the fallback. It overrides **Super+Shift+F** and **Super+Alt+Shift+F** in your Hyprland bindings, restarts the user portal service, and preserves your folder MIME association. No system-wide D-Bus files are changed.
+
+Log out and back in to release the FileManager1 name if Folio already owns it. Check activation from a terminal in your new session:
+
+```sh
+python3 omarchy/setup.py status
+xdg-mime query default inode/directory
+```
+
+The first command should report that Filum owns `org.freedesktop.FileManager1`. The second should print `io.github.filum.Filum.desktop` if Filum is your default for regular folder opens. You can select it with `xdg-mime default io.github.filum.Filum.desktop inode/directory`.
+
+On your Omarchy laptop, test Chrome’s upload and Save As dialogs, then choose **Show in Folder** from Chrome Downloads and check that the download is selected. Try Open and Save in one native app and one Flatpak that use the XDG portal. Also check multiple selection, folder selection, and the overwrite prompt. Open two simultaneous dialogs and cancel one. Finally, try `xdg-open ~/Downloads` and both file-manager shortcuts, then repeat after a fresh login. Apps with their own built-in pickers can have their own settings.
+
+To restore the prior portal and shortcut settings, run this command from the same archive and log out and back in:
+
+```sh
+python3 omarchy/setup.py rollback
+```
+
+Rollback restores the original files and removes overrides created by the setup. If any managed file has changed since setup, it reports that file and retains the backup instead of overwriting your edits.
+
 ## Development
 
 ```sh

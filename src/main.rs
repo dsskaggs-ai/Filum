@@ -1,4 +1,5 @@
 mod cloud;
+mod desktop;
 mod files;
 mod preview;
 mod ui;
@@ -10,8 +11,14 @@ fn main() -> glib::ExitCode {
     let arguments: Vec<_> = std::env::args_os().skip(1).collect();
     let location = match arguments.as_slice() {
         [] => None,
+        [option] if option == "--file-chooser-service" => {
+            return desktop::run(desktop::Service::Chooser)
+        }
+        [option] if option == "--file-manager-service" => {
+            return desktop::run(desktop::Service::Manager)
+        }
         [path] if path == "--help" || path == "-h" => {
-            println!("Usage: filum [DIRECTORY]");
+            println!("Usage: filum [DIRECTORY | --file-chooser-service | --file-manager-service]");
             return glib::ExitCode::SUCCESS;
         }
         [path] => match PathBuf::from(path).canonicalize() {

@@ -14,6 +14,7 @@ use std::{
     rc::Rc,
 };
 
+mod chooser;
 mod cloud_drives;
 mod dialogs;
 mod shelf;
@@ -100,6 +101,8 @@ enum Visit {
 
 pub struct App {
     window: gtk::ApplicationWindow,
+    chooser: Option<chooser::Chooser>,
+    revealed: RefCell<Vec<PathBuf>>,
     navigation: RefCell<Navigation>,
     generation: Cell<u64>,
     preview_generation: Cell<u64>,
@@ -248,33 +251,86 @@ impl App {
     }
 
     pub fn new(application: &gtk::Application, initial: PathBuf) -> Rc<Self> {
-        let css = gtk::CssProvider::new();
-        css.load_from_data(include_bytes!("../assets/filum.css"))
-            .expect("valid application stylesheet");
-        if let Some(screen) = gdk::Screen::default() {
-            gtk::StyleContext::add_provider_for_screen(
-                &screen,
-                &css,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
+        Self::browser(application, initial, None, "", "")
+    }
+
+    pub fn new_manager(
+        application: &gtk::Application,
+        initial: PathBuf,
+        startup: &str,
+    ) -> Rc<Self> {
+        Self::browser(application, initial, None, "", startup)
+    }
+
+    pub fn window(&self) -> &gtk::ApplicationWindow {
+        &self.window
+    }
+
+    pub fn close_window(&self) {
+        if let Some(chooser) = &self.chooser {
+            chooser.allow_close();
         }
+        self.window.close();
+    }
+
+    pub fn reveal(&self, paths: Vec<PathBuf>) {
+        self.revealed.replace(paths);
+    }
+
+    fn browser(
+        application: &gtk::Application,
+        initial: PathBuf,
+        chooser: Option<chooser::Chooser>,
+        parent: &str,
+        startup: &str,
+    ) -> Rc<Self> {
+        static STYLESHEET: std::sync::Once = std::sync::Once::new();
+        STYLESHEET.call_once(|| {
+            let css = gtk::CssProvider::new();
+            css.load_from_data(include_bytes!("../assets/filum.css"))
+                .expect("valid application stylesheet");
+            if let Some(screen) = gdk::Screen::default() {
+                gtk::StyleContext::add_provider_for_screen(
+                    &screen,
+                    &css,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+            }
+        });
 
         let window = gtk::ApplicationWindow::new(application);
-        window.set_title("Filum");
+        if !startup.is_empty() {
+            window.set_startup_id(startup);
+        }
         window.set_icon_name(Some("system-file-manager"));
-        window.set_default_size(1250, 800);
+        window.set_default_size(
+            if chooser.is_some() { 1000 } else { 1250 },
+            if chooser.is_some() { 650 } else { 800 },
+        );
         window.set_size_request(860, 500);
         style(&window, "filum");
 
         let header = gtk::HeaderBar::new();
         header.set_show_close_button(true);
-        header.set_decoration_layout(Some(":minimize,maximize,close"));
+        header.set_decoration_layout(Some(if chooser.is_some() {
+            ":close"
+        } else {
+            ":minimize,maximize,close"
+        }));
         style(&header, "app-header");
         let brand = hbox(10);
         let mark = image("folder-symbolic", 19);
         style(&mark, "brand-mark");
         brand.pack_start(&mark, false, false, 0);
-        brand.pack_start(&label("Filum", "brand-name"), false, false, 0);
+        brand.pack_start(
+            &label(
+                chooser.as_ref().map_or("Filum", |chooser| chooser.title()),
+                "brand-name",
+            ),
+            false,
+            false,
+            0,
+        );
         header.pack_start(&brand);
         header.set_custom_title(Some(&hbox(0)));
         let search = gtk::SearchEntry::new();
@@ -283,6 +339,7 @@ impl App {
         style(&search, "search");
         header.pack_end(&search);
         window.set_titlebar(Some(&header));
+        window.set_title(chooser.as_ref().map_or("Filum", |chooser| chooser.title()));
 
         let layout = vbox(0);
         window.add(&layout);
@@ -307,7 +364,9 @@ impl App {
         sidebar.pack_start(&cloud_header, false, false, 0);
         sidebar.pack_start(&drives, false, false, 0);
         let add_drive = action("list-add-symbolic", "Add cloud drive", "sidebar-add");
-        sidebar.pack_start(&add_drive, false, false, 0);
+        if chooser.is_none() {
+            sidebar.pack_start(&add_drive, false, false, 0);
+        }
         body.pack_start(&scroll(&sidebar), false, false, 0);
 
         let workspace = vbox(0);
@@ -358,7 +417,9 @@ impl App {
         settings.set_popup(Some(&settings_menu));
         toolbar.pack_end(&settings, false, false, 0);
         let create_folder = icon_button("folder-new-symbolic", "New folder");
-        toolbar.pack_end(&create_folder, false, false, 0);
+        if chooser.as_ref().is_none_or(|chooser| chooser.is_save()) {
+            toolbar.pack_end(&create_folder, false, false, 0);
+        }
 
         let heading = hbox(8);
         style(&heading, "folder-heading");
@@ -399,7 +460,13 @@ impl App {
         tree.set_headers_visible(true);
         tree.set_enable_search(false);
 
-        tree.selection().set_mode(gtk::SelectionMode::Multiple);
+        tree.selection().set_mode(
+            if chooser.as_ref().is_none_or(|chooser| chooser.multiple()) {
+                gtk::SelectionMode::Multiple
+            } else {
+                gtk::SelectionMode::Single
+            },
+        );
         style(&tree, "file-list");
         let name_col = gtk::TreeViewColumn::new();
         name_col.set_title("Name");
@@ -454,7 +521,9 @@ impl App {
         let preview_open = action("document-open-symbolic", "Open", "outlined");
         inspector.pack_start(&preview_name, false, false, 0);
         inspector.pack_start(&preview_caption, false, false, 0);
-        inspector.pack_end(&preview_open, false, false, 0);
+        if chooser.is_none() {
+            inspector.pack_end(&preview_open, false, false, 0);
+        }
         let pane = gtk::Paned::new(gtk::Orientation::Horizontal);
         pane.set_wide_handle(false);
         body.remove(&workspace);
@@ -464,7 +533,9 @@ impl App {
         body.pack_start(&pane, true, true, 0);
 
         let shelf = Shelf::new(true);
-        layout.pack_start(&shelf.root, false, false, 0);
+        if chooser.is_none() {
+            layout.pack_start(&shelf.root, false, false, 0);
+        }
         let status_line = hbox(7);
         style(&status_line, "status-bar");
         let status_icon = image("emblem-ok-symbolic", 13);
@@ -477,8 +548,13 @@ impl App {
             "Ctrl+Shift+S  Add to shelf     ·     F6  Move to folder",
             "shortcut",
         );
-        status_line.pack_end(&keys, false, false, 0);
-        layout.pack_end(&status_line, false, false, 0);
+        if chooser.is_none() {
+            status_line.pack_end(&keys, false, false, 0);
+        }
+        layout.pack_start(&status_line, false, false, 0);
+        if let Some(chooser) = &chooser {
+            layout.pack_end(chooser.footer(), false, false, 0);
+        }
 
         let (preferences, warning) = Preferences::read();
         hidden.set_active(preferences.show_hidden);
@@ -486,6 +562,8 @@ impl App {
         sort.set_active(Some(preferences.sort.min(Sort::ALL.len() - 1) as u32));
         let app = Rc::new(Self {
             window,
+            chooser,
+            revealed: RefCell::new(Vec::new()),
             navigation: RefCell::new(Navigation {
                 current: initial.clone(),
                 back: vec![],
@@ -532,7 +610,12 @@ impl App {
                 app.create_folder();
             }
         });
-        app.shelf.connect(&app);
+        if let Some(chooser) = &app.chooser {
+            chooser.connect(&app);
+            crate::desktop::set_parent(&app.window, parent, chooser.modal());
+        } else {
+            app.shelf.connect(&app);
+        }
         for (column, key) in [
             (name_col, Sort::Name),
             (date_col, Sort::Modified),
@@ -560,7 +643,9 @@ impl App {
             }
         });
         app.window.show_all();
-        app.render_shelf();
+        if app.chooser.is_none() {
+            app.render_shelf();
+        }
         app.preview_selection();
         app.render_cloud();
         app.refresh_cloud();
@@ -737,7 +822,7 @@ impl App {
 
         let weak = Rc::downgrade(self);
         self.tree.connect_button_press_event(move |tree, event| {
-            if event.button() != 3 {
+            if weak.upgrade().is_some_and(|app| app.chooser.is_some()) || event.button() != 3 {
                 return glib::Propagation::Proceed;
             }
             if let Some(app) = weak.upgrade() {
@@ -757,9 +842,12 @@ impl App {
         let weak = Rc::downgrade(self);
         self.tree.connect_popup_menu(move |_| {
             if let Some(app) = weak.upgrade() {
-                app.context_menu(None);
+                if app.chooser.is_none() {
+                    app.context_menu(None);
+                    return true;
+                }
             }
-            true
+            false
         });
         let weak = Rc::downgrade(self);
         self.window.connect_key_press_event(move |_, event| {
@@ -773,16 +861,19 @@ impl App {
             let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
             match (event.keyval(), control, alt, shift) {
                 (key::l, true, false, false) => app.edit_location(),
+                (key::Return, true, false, false) if app.chooser.is_some() => {
+                    app.chooser.as_ref().unwrap().accept(&app, None);
+                }
                 (key::f, true, false, false) => {
                     app.search.grab_focus();
                 }
                 (key::h, true, false, false) => hidden.set_active(!hidden.is_active()),
-                (key::S, true, false, true) => {
+                (key::S, true, false, true) if app.chooser.is_none() => {
                     app.add_to_shelf(app.selection().into_iter().map(|entry| entry.path))
                 }
-                (key::s, true, false, false) => app.detach_shelf(),
+                (key::s, true, false, false) if app.chooser.is_none() => app.detach_shelf(),
                 (key::F5, false, false, false) => app.refresh(),
-                (key::F6, false, false, false) => app.picker(
+                (key::F6, false, false, false) if app.chooser.is_none() => app.picker(
                     app.selection()
                         .into_iter()
                         .map(|entry| entry.path)
@@ -798,11 +889,17 @@ impl App {
                     app.location_stack.set_visible_child_name("crumbs");
                     app.tree.grab_focus();
                 }
+                (key::Escape, false, false, false) if app.chooser.is_some() => {
+                    app.chooser.as_ref().unwrap().complete(None);
+                }
                 _ => return glib::Propagation::Proceed,
             }
             glib::Propagation::Stop
         });
 
+        if self.chooser.is_some() {
+            return;
+        }
         self.tree.drag_source_set(
             gdk::ModifierType::BUTTON1_MASK,
             &uri_targets(),
@@ -898,14 +995,35 @@ impl App {
     fn navigate(self: &Rc<Self>, target: PathBuf, visit: Visit) {
         let generation = self.generation.get() + 1;
         self.generation.set(generation);
+        if let Some(chooser) = &self.chooser {
+            chooser.set_ready(false);
+        }
         if !matches!(visit, Visit::Refresh) {
             self.message(&format!("Opening {}…", target.display()), false);
         }
         let weak = Rc::downgrade(self);
+        let chooser_mime = self
+            .chooser
+            .as_ref()
+            .is_some_and(|chooser| chooser.uses_mime());
         bg(
             move || {
                 let result = target.canonicalize().and_then(|path| {
-                    let (entries, skipped) = files::list(&path)?;
+                    let (mut entries, skipped) = files::list(&path)?;
+                    if chooser_mime {
+                        for entry in entries.iter_mut().filter(|entry| entry.regular) {
+                            entry.mime = gio::File::for_path(&entry.path)
+                                .query_info(
+                                    "standard::content-type",
+                                    gio::FileQueryInfoFlags::NONE,
+                                    gio::Cancellable::NONE,
+                                )
+                                .ok()
+                                .and_then(|info| info.content_type())
+                                .and_then(|content| gio::content_type_get_mime_type(&content))
+                                .map(|mime| mime.to_string());
+                        }
+                    }
                     Ok((path, entries, skipped))
                 });
                 (target, result)
@@ -916,6 +1034,9 @@ impl App {
                 };
                 if app.generation.get() != generation {
                     return;
+                }
+                if let Some(chooser) = &app.chooser {
+                    chooser.set_ready(result.is_ok() || !app.title.text().is_empty());
                 }
                 let (path, entries, skipped) = match result {
                     Ok(listing) => listing,
@@ -986,8 +1107,10 @@ impl App {
             files::name(current)
         };
         self.title.set_text(&title);
-        self.window
-            .set_title(&format!("{} · Filum", self.title.text()));
+        if self.chooser.is_none() {
+            self.window
+                .set_title(&format!("{} · Filum", self.title.text()));
+        }
         self.location_stack.set_visible_child_name("crumbs");
         clear(&self.crumbs);
         let mut ancestry: Vec<_> = current
@@ -1100,11 +1223,15 @@ impl App {
     }
 
     fn render_files(self: &Rc<Self>) {
-        let selected = self
+        let mut selected = self
             .selection()
             .into_iter()
             .map(|entry| entry.path)
             .collect::<std::collections::HashSet<_>>();
+        let revealed = self.revealed.take();
+        if !revealed.is_empty() {
+            selected.extend(revealed.iter().cloned());
+        }
         self.model.clear();
         let prefs = self.preferences.borrow();
         let query = self.search.text().trim().to_lowercase();
@@ -1140,7 +1267,13 @@ impl App {
         let mut count = 0;
         let mut selected_rows = Vec::new();
         for (index, entry) in entries.iter().enumerate() {
-            if (!prefs.show_hidden && entry.hidden) || !entry.name.to_lowercase().contains(&query) {
+            if (!prefs.show_hidden && entry.hidden && !selected.contains(&entry.path))
+                || !entry.name.to_lowercase().contains(&query)
+                || self
+                    .chooser
+                    .as_ref()
+                    .is_some_and(|chooser| !chooser.visible(entry))
+            {
                 continue;
             }
             let size = if entry.regular {
@@ -1181,6 +1314,21 @@ impl App {
         } else {
             self.files_stack.set_visible_child_name("files");
         }
+        if !revealed.is_empty() {
+            if let Some(iter) = selected_rows.first() {
+                if let Some(path) = self.model.path(iter) {
+                    self.tree
+                        .set_cursor(&path, None::<&gtk::TreeViewColumn>, false);
+                    self.tree.scroll_to_cell(
+                        Some(&path),
+                        None::<&gtk::TreeViewColumn>,
+                        true,
+                        0.5,
+                        0.0,
+                    );
+                }
+            }
+        }
         for iter in selected_rows {
             self.tree.selection().select_iter(&iter);
         }
@@ -1219,6 +1367,8 @@ impl App {
     fn open(self: &Rc<Self>, entry: &Entry) {
         if entry.kind == Kind::Folder {
             self.navigate(entry.path.clone(), Visit::New);
+        } else if let Some(chooser) = &self.chooser {
+            chooser.activate(self, entry);
         } else if let Err(error) =
             gio::AppInfo::launch_default_for_uri(&uri(&entry.path), gio::AppLaunchContext::NONE)
         {
@@ -1388,6 +1538,9 @@ impl App {
     }
 
     fn save(&self) {
+        if self.chooser.is_some() {
+            return;
+        }
         if let Err(error) = self.preferences.borrow().save() {
             self.message(&format!("Could not save preferences. {error}"), true);
         }
