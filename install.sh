@@ -71,9 +71,13 @@ install -d "$applications"
 # Desktop entries require two levels of escaping inside double-quoted executable paths and
 # treat a percent sign as the start of a field code.
 command_path=$(printf '%s' "$prefix/bin/filum" | sed 's/\\/\\\\\\\\/g; s/["`$]/\\\\&/g; s/%/%%/g')
+case "$prefix/bin/filum" in
+    *[!A-Za-z0-9_./-]*) desktop_exec="\"$command_path\"" ;;
+    *) desktop_exec="$command_path" ;;
+esac
 desktop_tmp=$(mktemp "$applications/.filum.XXXXXX")
 trap 'rm -f "$desktop_tmp"' EXIT HUP INT TERM
-sed "s|^Exec=.*|Exec=\"$(printf '%s' "$command_path" | sed 's/[\\&|]/\\&/g')\" %f|" \
+sed "s|^Exec=.*|Exec=$(printf '%s' "$desktop_exec" | sed 's/[\\&|]/\\&/g') %f|" \
     assets/io.github.filum.Filum.desktop > "$desktop_tmp"
 chmod 644 "$desktop_tmp"
 mv -f "$desktop_tmp" "$applications/io.github.filum.Filum.desktop"
