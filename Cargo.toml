@@ -2,6 +2,7 @@
 name = "filum"
 version = "0.1.4"
 edition = "2021"
+license = "MIT"
 rust-version = "1.85"
 description = "A Linux file explorer with a drag-and-drop shelf"
 repository = "https://github.com/dsskaggs-ai/Filum"
