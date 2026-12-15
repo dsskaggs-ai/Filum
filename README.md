@@ -2,6 +2,10 @@
 
 Filum is a native Rust and GTK 3 file explorer for Omarchy and other Linux desktops.
 
+[![Filum demo showing file previews, the Drop Shelf, Move to folder, and cloud drives](assets/Filum-demo.webp)](assets/Filum-silent.mp4)
+
+[Watch the silent demo in 1080p](assets/Filum-silent.mp4) · 40 seconds
+
 ## Install on Omarchy
 
 Download and extract the Linux x86-64 archive from the [latest release](https://github.com/dsskaggs-ai/Filum/releases/latest). From the extracted directory, run:
