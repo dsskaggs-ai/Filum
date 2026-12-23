@@ -11,6 +11,7 @@ pub(super) struct Chooser {
     footer: gtk::Box,
     accept: gtk::Button,
     cancel: gtk::Button,
+    new_folder: Option<gtk::Button>,
     filename: Option<(gtk::Entry, OsString)>,
     filters: Vec<(Filter, gtk::FileFilter)>,
     filter_picker: gtk::ComboBoxText,
@@ -105,6 +106,13 @@ impl Chooser {
             })
             .collect();
         let actions = hbox(6);
+        let new_folder = matches!(options.mode, Mode::Open { directories: true, .. }).then(|| {
+            let button = action("folder-new-symbolic", "New Folder", "outlined");
+            button.set_tooltip_text(Some("Create and enter a folder (Ctrl+Shift+N)"));
+            button.set_sensitive(false);
+            actions.pack_start(&button, false, false, 0);
+            button
+        });
         let accept = gtk::Button::with_mnemonic(&options.accept_label);
         accept.set_sensitive(false);
         style(&accept, "primary");
@@ -119,6 +127,7 @@ impl Chooser {
             footer,
             accept,
             cancel,
+            new_folder,
             filename,
             filters,
             filter_picker,
@@ -143,6 +152,11 @@ impl Chooser {
     pub(super) fn multiple(&self) -> bool {
         matches!(self.mode, Mode::Open { multiple: true, .. })
     }
+
+    pub(super) fn folders_only(&self) -> bool {
+        matches!(self.mode, Mode::Open { directories: true, .. })
+    }
+
     pub(super) fn is_save(&self) -> bool {
         !matches!(self.mode, Mode::Open { .. })
     }
@@ -153,6 +167,13 @@ impl Chooser {
     pub(super) fn set_ready(&self, ready: bool) {
         self.ready.set(ready);
         self.accept.set_sensitive(ready);
+        if let Some(button) = &self.new_folder {
+            button.set_sensitive(ready);
+        }
+    }
+
+    pub(super) fn can_create(&self) -> bool {
+        self.ready.get() && (self.folders_only() || self.is_save())
     }
 
     pub(super) fn uses_mime(&self) -> bool {
@@ -163,6 +184,14 @@ impl Chooser {
 
     pub(super) fn connect(&self, app: &Rc<App>) {
         self.group.add_window(&app.window);
+        if let Some(button) = &self.new_folder {
+            let weak = Rc::downgrade(app);
+            button.connect_clicked(move |_| {
+                if let Some(app) = weak.upgrade() {
+                    app.create_folder();
+                }
+            });
+        }
         let weak = Rc::downgrade(app);
         self.cancel.connect_clicked(move |_| {
             if let Some(app) = weak.upgrade() {

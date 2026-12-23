@@ -307,7 +307,12 @@ impl App {
             if chooser.is_some() { 1000 } else { 1250 },
             if chooser.is_some() { 650 } else { 800 },
         );
-        window.set_size_request(860, 500);
+        let folders_only = chooser.as_ref().is_some_and(|c| c.folders_only());
+        if folders_only {
+            window.set_size_request(420, 300);
+        } else {
+            window.set_size_request(860, 500);
+        }
         style(&window, "filum");
 
         let header = gtk::HeaderBar::new();
@@ -322,20 +327,17 @@ impl App {
         let mark = image("folder-symbolic", 19);
         style(&mark, "brand-mark");
         brand.pack_start(&mark, false, false, 0);
-        brand.pack_start(
-            &label(
-                chooser.as_ref().map_or("Filum", |chooser| chooser.title()),
-                "brand-name",
-            ),
-            false,
-            false,
-            0,
-        );
+        let caption = label(chooser.as_ref().map_or("Filum", |c| c.title()), "brand-name");
+        if folders_only {
+            truncate(&caption, 28);
+            caption.set_single_line_mode(true);
+        }
+        brand.pack_start(&caption, false, false, 0);
         header.pack_start(&brand);
         header.set_custom_title(Some(&hbox(0)));
         let search = gtk::SearchEntry::new();
-        search.set_placeholder_text(Some("Filter this folder"));
-        search.set_width_chars(22);
+        search.set_placeholder_text(Some(if folders_only { "Filter" } else { "Filter this folder" }));
+        search.set_width_chars(if folders_only { 10 } else { 22 });
         style(&search, "search");
         header.pack_end(&search);
         window.set_titlebar(Some(&header));
@@ -367,7 +369,15 @@ impl App {
         if chooser.is_none() {
             sidebar.pack_start(&add_drive, false, false, 0);
         }
-        body.pack_start(&scroll(&sidebar), false, false, 0);
+        let sidebar_scroll = scroll(&sidebar);
+        body.pack_start(&sidebar_scroll, false, false, 0);
+        if folders_only {
+            sidebar_scroll.show_all();
+            sidebar_scroll.set_no_show_all(true);
+            window.connect_size_allocate(move |_, rect| {
+                sidebar_scroll.set_visible(rect.width() >= 720);
+            });
+        }
 
         let workspace = vbox(0);
         style(&workspace, "workspace");
@@ -396,6 +406,9 @@ impl App {
         style(&edit, "mini");
         path_bar.pack_end(&edit, false, false, 2);
         let location = gtk::Entry::new();
+        if folders_only {
+            location.set_width_chars(6);
+        }
         location.set_placeholder_text(Some("Enter a folder path"));
         location_stack.add_named(&path_bar, "crumbs");
         location_stack.add_named(&location, "edit");
@@ -445,7 +458,9 @@ impl App {
         style(&direction, "outlined");
         heading.pack_end(&direction, false, false, 0);
         heading.pack_end(&sort, false, false, 0);
-        workspace.pack_start(&heading, false, false, 0);
+        if !folders_only {
+            workspace.pack_start(&heading, false, false, 0);
+        }
 
         let files_stack = gtk::Stack::new();
         let model = gtk::ListStore::new(&[
@@ -486,6 +501,10 @@ impl App {
         let date_col = text_column(&tree, "Date modified", MODIFIED, 133);
         let type_col = text_column(&tree, "Type", TYPE, 89);
         let size_col = text_column(&tree, "Size", SIZE, 85);
+        if folders_only {
+            type_col.set_visible(false);
+            size_col.set_visible(false);
+        }
         let table_scroll = scroll(&tree);
         table_scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
         files_stack.add_named(&table_scroll, "files");
@@ -524,14 +543,15 @@ impl App {
         if chooser.is_none() {
             inspector.pack_end(&preview_open, false, false, 0);
         }
-        let pane = gtk::Paned::new(gtk::Orientation::Horizontal);
-        pane.set_wide_handle(false);
-        body.remove(&workspace);
-        pane.pack1(&workspace, true, false);
-        pane.pack2(&inspector, false, false);
-        pane.set_position(790);
-        body.pack_start(&pane, true, true, 0);
-
+        if !folders_only {
+            let pane = gtk::Paned::new(gtk::Orientation::Horizontal);
+            pane.set_wide_handle(false);
+            body.remove(&workspace);
+            pane.pack1(&workspace, true, false);
+            pane.pack2(&inspector, false, false);
+            pane.set_position(790);
+            body.pack_start(&pane, true, true, 0);
+        }
         let shelf = Shelf::new(true);
         if chooser.is_none() {
             layout.pack_start(&shelf.root, false, false, 0);
@@ -860,6 +880,11 @@ impl App {
             let alt = modifiers.contains(gdk::ModifierType::MOD1_MASK);
             let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
             match (event.keyval(), control, alt, shift) {
+                (key::N, true, false, true)
+                    if app.chooser.as_ref().is_none_or(|c| c.can_create()) =>
+                {
+                    app.create_folder()
+                }
                 (key::l, true, false, false) => app.edit_location(),
                 (key::Return, true, false, false) if app.chooser.is_some() => {
                     app.chooser.as_ref().unwrap().accept(&app, None);
@@ -1077,9 +1102,18 @@ impl App {
                     app.tree.selection().unselect_all();
                     app.search.set_text("");
                 }
+                // Row indices refer to the old listing until render_files rebuilds the model.
+                if !changed && app.chooser.as_ref().is_some_and(|c| c.folders_only()) {
+                    let paths = app.selection().into_iter().map(|e| e.path).collect();
+                    app.tree.selection().unselect_all();
+                    app.revealed.replace(paths);
+                }
                 app.entries.replace(entries);
                 app.render_navigation();
                 app.render_files();
+                if skipped == 0 && app.chooser.as_ref().is_some_and(|c| c.folders_only()) {
+                    return;
+                }
                 app.message(
                     &if skipped > 0 {
                         format!("Could not read {skipped} items in this folder.")
@@ -1380,6 +1414,16 @@ impl App {
         let sequence = self.preview_generation.get() + 1;
         self.preview_generation.set(sequence);
         let selection = self.selection();
+        if self.chooser.as_ref().is_some_and(|c| c.folders_only()) {
+            let target = match selection.as_slice() {
+                [] => format!("Current folder: {}", self.navigation.borrow().current.display()),
+                [entry] => format!("Selected folder: {}", entry.path.display()),
+                many => format!("{} folders selected", many.len()),
+            };
+            self.status.set_ellipsize(pango::EllipsizeMode::Middle);
+            self.message(&target, false);
+            return;
+        }
         self.preview_open.set_sensitive(selection.len() == 1);
         if selection.is_empty() {
             self.preview_name.set_text("");
@@ -1678,9 +1722,13 @@ impl App {
     fn create_folder(self: &Rc<Self>) {
         let folder = self.navigation.borrow().current.clone();
         let weak = Rc::downgrade(self);
-        dialogs::new_folder(&self.window, folder, move |_| {
+        dialogs::new_folder(&self.window, folder, move |path| {
             if let Some(app) = weak.upgrade() {
-                app.refresh();
+                if app.chooser.as_ref().is_some_and(|c| c.folders_only()) {
+                    app.navigate(path, Visit::New);
+                } else {
+                    app.refresh();
+                }
             }
         });
     }
